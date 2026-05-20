@@ -1,0 +1,17 @@
+{
+  "name": "playwright-brutal-4",
+  "version": "1.0.0",
+  "description": "Playwright extreme: error scenarios, performance SLA, security probing",
+  "scripts": {
+    "test": "npx playwright test --reporter=list",
+    "test:smoke": "npx playwright test --grep @smoke tests/error-scenarios.spec.ts --reporter=list",
+    "test:error": "npx playwright test tests/error-scenarios.spec.ts --reporter=list",
+    "test:perf": "npx playwright test tests/performance.spec.ts --reporter=list",
+    "test:security": "npx playwright test tests/security-probe.spec.ts --reporter=list",
+    "test:full": "npx playwright test --grep-invert @smoke --reporter=list",
+    "report": "npx playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.44.0"
+  }
+}

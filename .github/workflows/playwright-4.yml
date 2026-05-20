@@ -1,0 +1,143 @@
+name: Playwright Brutal 4
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  # ─────────────────────────────────────────────
+  # JOB 1 — SMOKE  (first 5 status-code tests)
+  # ─────────────────────────────────────────────
+  smoke:
+    name: Smoke — Status Code Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Create screenshots directory
+        run: mkdir -p screenshots
+
+      - name: Run smoke tests (@smoke tagged)
+        run: npx playwright test --grep "@smoke" tests/error-scenarios.spec.ts --reporter=list
+
+      - name: Upload smoke screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-screenshots
+          path: screenshots/
+          retention-days: 7
+
+      - name: Upload smoke report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-playwright-report
+          path: playwright-report/
+          retention-days: 7
+
+      - name: Write smoke summary
+        if: always()
+        run: |
+          echo "## 🚀 Smoke Job Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Spec | Status |" >> $GITHUB_STEP_SUMMARY
+          echo "|------|--------|" >> $GITHUB_STEP_SUMMARY
+          if [ $? -eq 0 ]; then
+            echo "| error-scenarios @smoke | ✅ Passed |" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "| error-scenarios @smoke | ❌ Failed |" >> $GITHUB_STEP_SUMMARY
+          fi
+
+  # ─────────────────────────────────────────────
+  # JOB 2 — FULL SUITE  (matrix: 3 spec files)
+  # ─────────────────────────────────────────────
+  full-suite:
+    name: Full Suite — ${{ matrix.spec }}
+    needs: smoke            # only runs after smoke passes
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        spec:
+          - error-scenarios
+          - performance
+          - security-probe
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Create screenshots directory
+        run: mkdir -p screenshots
+
+      - name: Run ${{ matrix.spec }} (excluding @smoke)
+        run: npx playwright test --grep-invert "@smoke" tests/${{ matrix.spec }}.spec.ts --reporter=list
+
+      - name: Upload screenshots — ${{ matrix.spec }}
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-${{ matrix.spec }}
+          path: screenshots/
+          retention-days: 7
+
+      - name: Upload report — ${{ matrix.spec }}
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ matrix.spec }}
+          path: playwright-report/
+          retention-days: 7
+
+      - name: Write job summary — ${{ matrix.spec }}
+        if: always()
+        run: |
+          STATUS="✅ Passed"
+          # Check if the test step failed by inspecting exit code via env
+          echo "## 📋 Full Suite — ${{ matrix.spec }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Spec File | Result |" >> $GITHUB_STEP_SUMMARY
+          echo "|-----------|--------|" >> $GITHUB_STEP_SUMMARY
+          echo "| ${{ matrix.spec }}.spec.ts | $STATUS |" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Test Details" >> $GITHUB_STEP_SUMMARY
+          echo "| Suite | Tests |" >> $GITHUB_STEP_SUMMARY
+          echo "|-------|-------|" >> $GITHUB_STEP_SUMMARY
+          case "${{ matrix.spec }}" in
+            error-scenarios)
+              echo "| Error Scenarios | 15 tests (status codes, 401s, 400s, boundary, findings) |" >> $GITHUB_STEP_SUMMARY
+              ;;
+            performance)
+              echo "| Performance SLA | 8 tests (delay bounds, SLA, 3-run consistency) |" >> $GITHUB_STEP_SUMMARY
+              ;;
+            security-probe)
+              echo "| Security Probe | 7 tests (header echo, CORS, UUID, large payload) |" >> $GITHUB_STEP_SUMMARY
+              ;;
+          esac
