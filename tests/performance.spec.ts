@@ -1,201 +1,332 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../utils/fixtures';
+import data from '../testData/TD_TC_001.json';
+import { startTest, endTest, addRuntimeData, fetchRuntimeData, getTestDataFromDB, getTestDataFromFaker, getTestDataFromJsonFile } from '../utils/utilities';
+import dotenv from 'dotenv';
+dotenv.config();
 
-// ─────────────────────────────────────────────
-//  Performance / SLA Tests
-// ─────────────────────────────────────────────
 test.describe('Performance SLA', () => {
 
-  // ── A  HTTPBin delay/2 ───────────────────────
+    // Use following code to run testcase for multiple data sets
+    // testData.runs.forEach((data, index) => {
+    // test(`TC_001_runId_${index + 1}`, async ({ page }) => {
 
-  test('HTTPBin delay/2 is genuinely delayed', async ({ request, page }) => {
-    const t0 = Date.now();
-    const res = await request.get('https://httpbin.org/delay/2');
-    const elapsed = Date.now() - t0;
+    // Use following code to Fetch test data from different sources
+    // const data = getTestDataFromDB('select * from users', 'TC_001_runId_1');
+    // const data = getTestDataFromFaker('person.firstName');
+    // const data = getTestDataFromJsonFile('./testData/TD_TC_001.json');
 
-    console.log(`delay/2 actual time: ${elapsed}ms`);
-    expect(res.status()).toBe(200);
-    expect(elapsed).toBeGreaterThan(2000);
-    expect(elapsed).toBeLessThan(5000);
+    test(`HTTPBin delay/2 is genuinely delayed`, async ({ page, request }, testInfo) => {
 
-    await page.goto('about:blank');
-    await page.evaluate(({ e }) => {
-      document.body.innerHTML = `<pre style="font:14px monospace;padding:20px">
-HTTPBin /delay/2
-Elapsed : ${e}ms
-Bounds  : > 2000ms ✅   < 5000ms ✅
-Result  : PASS</pre>`;
-    }, { e: elapsed });
-    await page.screenshot({ path: 'screenshots/P-A-delay2.png', fullPage: true });
-  });
+        // Add runtime data 
+        //await addRuntimeData(testInfo.title, data);
 
-  // ── B  HTTPBin delay/1 ───────────────────────
+        let status = 'passed';
 
-  test('HTTPBin delay/1 timing bounds', async ({ request, page }) => {
-    const t0 = Date.now();
-    const res = await request.get('https://httpbin.org/delay/1');
-    const elapsed = Date.now() - t0;
+        // Start the test
+        const { logs, startTime } = await startTest("TC_001_runId_1");
 
-    console.log(`delay/1 actual time: ${elapsed}ms`);
-    expect(res.status()).toBe(200);
-    expect(elapsed).toBeGreaterThan(1000);
-    expect(elapsed).toBeLessThan(3000);
+        let errorMessage: string | undefined;
 
-    await page.goto('about:blank');
-    await page.evaluate(({ e }) => {
-      document.body.innerHTML = `<pre style="font:14px monospace;padding:20px">
-HTTPBin /delay/1
-Elapsed : ${e}ms
-Bounds  : > 1000ms ✅   < 3000ms ✅
-Result  : PASS</pre>`;
-    }, { e: elapsed });
-    await page.screenshot({ path: 'screenshots/P-B-delay1.png', fullPage: true });
-  });
+        try {
 
-  // ── C  DummyJSON all products within SLA ─────
+            const t0 = Date.now();
+            const res = await request.get(process.env.HTTPBIN_URL + '/delay/2');
+            const elapsed = Date.now() - t0;
+            console.log(`delay/2 actual time: ${elapsed}ms`);
+            expect(res.status()).toBe(200);
+            expect(elapsed).toBeGreaterThan(2000);
+            expect(elapsed).toBeLessThan(5000);
 
-  test('DummyJSON all products within SLA', async ({ request, page }) => {
-    const t0 = Date.now();
-    const res = await request.get('https://dummyjson.com/products?limit=0');
-    const elapsed = Date.now() - t0;
-    const body = await res.json();
+            await page.goto('about:blank');
 
-    console.log(`DummyJSON products: ${elapsed}ms  count=${body.products?.length}`);
-    expect(res.status()).toBe(200);
-    expect(elapsed).toBeLessThan(4000);
-    expect(body.products.length).toBe(194);
 
-    await page.goto('about:blank');
-    await page.evaluate(({ e, c }) => {
-      document.body.innerHTML = `<pre style="font:14px monospace;padding:20px">
-DummyJSON /products?limit=0
-Elapsed : ${e}ms  (< 4000ms ✅)
-Count   : ${c}  (=== 194 ✅)
-Result  : PASS</pre>`;
-    }, { e: elapsed, c: body.products.length });
-    await page.screenshot({ path: 'screenshots/P-C-dummyjson-products.png', fullPage: true });
-  });
+        } catch (error: any) {
+            status = 'failed';
+            errorMessage = error.message;
+            throw error;
+        } finally {
 
-  // ── D  JSONPlaceholder posts SLA ─────────────
+            // End the test
+            await endTest("TC_001_runId_1", logs, startTime, status, testInfo, errorMessage,);
 
-  test('JSONPlaceholder posts SLA', async ({ request, page }) => {
-    const t0 = Date.now();
-    const res = await request.get('https://jsonplaceholder.typicode.com/posts');
-    const elapsed = Date.now() - t0;
-    const body = await res.json();
+        }
 
-    console.log(`JSONPlaceholder /posts: ${elapsed}ms  count=${body.length}`);
-    expect(res.status()).toBe(200);
-    expect(elapsed).toBeLessThan(3000);
-    expect(body.length).toBe(100);
+    });
+    // ── B  HTTPBin delay/1 ───────────────────────
 
-    await page.goto('about:blank');
-    await page.evaluate(({ e, c }) => {
-      document.body.innerHTML = `<pre style="font:14px monospace;padding:20px">
-JSONPlaceholder /posts
-Elapsed : ${e}ms  (< 3000ms ✅)
-Count   : ${c}  (=== 100 ✅)
-Result  : PASS</pre>`;
-    }, { e: elapsed, c: body.length });
-    await page.screenshot({ path: 'screenshots/P-D-jsonplaceholder-posts.png', fullPage: true });
-  });
+    test(`HTTPBin delay/1 timing bounds`, async ({ page, request }, testInfo) => {
 
-  // ── E  RestCountries all countries SLA ───────
+        // Add runtime data 
+        //await addRuntimeData(testInfo.title, data);
 
-  test('RestCountries all countries SLA', async ({ request, page }) => {
-    const t0 = Date.now();
-    const res = await request.get('https://restcountries.com/v3.1/all?fields=name,population');
-    const elapsed = Date.now() - t0;
-    const body = await res.json();
+        let status = 'passed';
 
-    console.log(`RestCountries /all: ${elapsed}ms  count=${body.length}`);
-    expect(res.status()).toBe(200);
-    expect(elapsed).toBeLessThan(5000);
-    expect(body.length).toBeGreaterThan(200);
+        // Start the test
+        const { logs, startTime } = await startTest("TC_002_runId_2");
 
-    await page.goto('about:blank');
-    await page.evaluate(({ e, c }) => {
-      document.body.innerHTML = `<pre style="font:14px monospace;padding:20px">
-RestCountries /all?fields=name,population
-Elapsed : ${e}ms  (< 5000ms ✅)
-Count   : ${c}  (> 200 ✅)
-Result  : PASS</pre>`;
-    }, { e: elapsed, c: body.length });
-    await page.screenshot({ path: 'screenshots/P-E-restcountries-all.png', fullPage: true });
-  });
+        let errorMessage: string | undefined;
 
-  // ── F  3-run timing consistency ──────────────
+        try {
 
-  test('3-run timing consistency for DummyJSON products', async ({ request, page }) => {
-    const t1s = Date.now();
-    await request.get('https://dummyjson.com/products?limit=0');
-    const time1 = Date.now() - t1s;
+            const t0 = Date.now();
+            const res = await request.get(process.env.HTTPBIN_URL + '/delay/1');
+            const elapsed = Date.now() - t0;
+            console.log(`delay/1 actual time: ${elapsed}ms`);
+            expect(res.status()).toBe(200);
+            expect(elapsed).toBeGreaterThan(1000);
+            expect(elapsed).toBeLessThan(3000);
+            await page.goto('about:blank');
 
-    const t2s = Date.now();
-    await request.get('https://dummyjson.com/products?limit=0');
-    const time2 = Date.now() - t2s;
 
-    const t3s = Date.now();
-    await request.get('https://dummyjson.com/products?limit=0');
-    const time3 = Date.now() - t3s;
+        }
+        catch (error: any) {
+            status = 'failed';
+            errorMessage = error.message;
+            throw error;
+        }
+        finally {
 
-    console.log(`3-run times: t1=${time1}ms  t2=${time2}ms  t3=${time3}ms`);
+            // End the test
+            await endTest("TC_002_runId_2", logs, startTime, status, testInfo, errorMessage,);
 
-    const maxT = Math.max(time1, time2, time3);
-    const minT = Math.min(time1, time2, time3);
+        }
 
-    expect(time1).toBeLessThan(4000);
-    expect(time2).toBeLessThan(4000);
-    expect(time3).toBeLessThan(4000);
-    // Low variance proof: max < 2 × min
-    expect(maxT).toBeLessThan(2 * minT);
+    });
 
-    await page.goto('about:blank');
-    await page.evaluate(({ t1, t2, t3, mx, mn }) => {
-      document.body.innerHTML = `<pre style="font:14px monospace;padding:20px">
-3-Run Consistency — DummyJSON /products?limit=0
-Run 1 : ${t1}ms  (< 4000ms ✅)
-Run 2 : ${t2}ms  (< 4000ms ✅)
-Run 3 : ${t3}ms  (< 4000ms ✅)
-Max   : ${mx}ms
-Min   : ${mn}ms
-2×Min : ${2 * mn}ms
-Max < 2×Min : ${mx < 2 * mn ? '✅ PASS' : '❌ FAIL'}
-Result: PASS</pre>`;
-    }, { t1: time1, t2: time2, t3: time3, mx: maxT, mn: minT });
-    await page.screenshot({ path: 'screenshots/P-F-3run-consistency.png', fullPage: true });
-  });
+    // ── C  DummyJSON all products within SLA ─────
 
-  // ── G  Open-Meteo London SLA ─────────────────
+    test(`DummyJSON all products within SLA`, async ({ page, request }, testInfo) => {
 
-  test('Open-Meteo London response within SLA', async ({ request, page }) => {
-    const t0 = Date.now();
-    const res = await request.get(
-      'https://api.open-meteo.com/v1/forecast?latitude=51.5&longitude=-0.1&current_weather=true'
-    );
-    const elapsed = Date.now() - t0;
-    const body = await res.json();
+        // Add runtime data 
+        //await addRuntimeData(testInfo.title, data);
 
-    console.log(`Open-Meteo London: ${elapsed}ms  temp=${body.current_weather?.temperature}`);
-    expect(res.status()).toBe(200);
-    expect(elapsed).toBeLessThan(3000);
-    expect(isFinite(body.current_weather.temperature)).toBe(true);
+        let status = 'passed';
 
-    await page.goto('about:blank');
-    await page.evaluate(({ e, t }) => {
-      document.body.innerHTML = `<pre style="font:14px monospace;padding:20px">
-Open-Meteo London
-Elapsed     : ${e}ms  (< 3000ms ✅)
-Temperature : ${t}°C  (finite number ✅)
-Result      : PASS</pre>`;
-    }, { e: elapsed, t: body.current_weather.temperature });
-    await page.screenshot({ path: 'screenshots/P-G-openmeteo-london.png', fullPage: true });
-  });
+        // Start the test
+        const { logs, startTime } = await startTest("TC_003_runId_3");
 
-  // ── H  DummyJSON delay param ─────────────────
+        let errorMessage: string | undefined;
 
-  test('DummyJSON delay endpoint: ?delay=500 adds at least 400ms', async ({ request, page }) => {
-    const t0 = Date.now();
-    const res = await request.get('https://dummyjson.com/products/1?delay=500');
+        try {
+
+            const t0 = Date.now();
+            const res = await request.get(process.env.DUMMY_JSON + '/products?limit=0');
+            const elapsed = Date.now() - t0;
+            const body = await res.json();
+            console.log(`DummyJSON products: ${elapsed}ms  count=${body.products?.length}`);
+            expect(res.status()).toBe(200);
+            expect(elapsed).toBeLessThan(4000);
+            expect(body.products.length).toBe(194);
+            await page.goto('about:blank');
+
+        }
+        catch (error: any) {
+            status = 'failed';
+            errorMessage = error.message;
+            throw error;
+        }
+        finally {
+
+            // End the test
+            await endTest("TC_003_runId_3", logs, startTime, status, testInfo, errorMessage,);
+
+        }
+
+    });
+
+    // ── D  JSONPlaceholder posts SLA ─────────────
+
+    test(`JSONPlaceholder posts SLA`, async ({ page, request }, testInfo) => {
+
+        // Add runtime data 
+        //await addRuntimeData(testInfo.title, data);
+
+        let status = 'passed';
+
+        // Start the test
+        const { logs, startTime } = await startTest("TC_004_runId_4");
+
+        let errorMessage: string | undefined;
+
+        try {
+            const t0 = Date.now();
+            const res = await request.get(process.env.JSON_PLACEHOLDER + '/posts');
+            const elapsed = Date.now() - t0;
+            const body = await res.json();
+            console.log(`JSONPlaceholder /posts: ${elapsed}ms  count=${body.length}`);
+            expect(res.status()).toBe(200);
+            expect(elapsed).toBeLessThan(3000);
+            expect(body.length).toBe(100);
+            await page.goto('about:blank');
+
+        }
+        catch (error: any) {
+            status = 'failed';
+            errorMessage = error.message;
+            throw error;
+        }
+        finally {
+
+            // End the test
+            await endTest("TC_004_runId_4", logs, startTime, status, testInfo, errorMessage,);
+
+        }
+
+    });
+    // ── E  RestCountries all countries SLA ───────
+    test(`RestCountries all countries SLA`, async ({ page, request }, testInfo) => {
+
+        // Add runtime data 
+        //await addRuntimeData(testInfo.title, data);
+
+        let status = 'passed';
+
+        // Start the test
+        const { logs, startTime } = await startTest("TC_005_runId_5");
+
+        let errorMessage: string | undefined;
+
+        try {
+            const t0 = Date.now();
+            const res = await request.get(process.env.COUNTRY_URL + '/v3.1/all?fields=name,population');
+            const elapsed = Date.now() - t0;
+            const body = await res.json();
+
+            console.log(`RestCountries /all: ${elapsed}ms  count=${body.length}`);
+            expect(res.status()).toBe(200);
+            expect(elapsed).toBeLessThan(5000);
+            expect(body.length).toBeGreaterThan(200);
+
+            await page.goto('about:blank');
+
+        }
+        catch (error: any) {
+            status = 'failed';
+            errorMessage = error.message;
+            throw error;
+        }
+        finally {
+
+            // End the test
+            await endTest("TC_005_runId_5", logs, startTime, status, testInfo, errorMessage,);
+
+        }
+
+    });
+    // ── F  3-run timing consistency ──────────────
+
+    test(`3-run timing consistency for DummyJSON products`, async ({ page, request }, testInfo) => {
+
+        // Add runtime data 
+        //await addRuntimeData(testInfo.title, data);
+
+        let status = 'passed';
+
+        // Start the test
+        const { logs, startTime } = await startTest("TC_006_runId_6");
+
+        let errorMessage: string | undefined;
+
+        try {
+            const t1s = Date.now();
+            await request.get(process.env.DUMMY_JSON + '/products?limit=0');
+            const time1 = Date.now() - t1s;
+
+            const t2s = Date.now();
+            await request.get(process.env.DUMMY_JSON + '/products?limit=0');
+            const time2 = Date.now() - t2s;
+
+            const t3s = Date.now();
+            await request.get(process.env.DUMMY_JSON + '/products?limit=0');
+            const time3 = Date.now() - t3s;
+
+            console.log(`3-run times: t1=${time1}ms  t2=${time2}ms  t3=${time3}ms`);
+
+            const maxT = Math.max(time1, time2, time3);
+            const minT = Math.min(time1, time2, time3);
+
+            expect(time1).toBeLessThan(4000);
+            expect(time2).toBeLessThan(4000);
+            expect(time3).toBeLessThan(4000);
+            // Low variance proof: max < 2 × min
+            expect(maxT).toBeLessThan(2 * minT);
+
+            await page.goto('about:blank');
+
+        }
+        catch (error: any) {
+            status = 'failed';
+            errorMessage = error.message;
+            throw error;
+        }
+        finally {
+
+            // End the test
+            await endTest("TC_006_runId_6", logs, startTime, status, testInfo, errorMessage,);
+
+        }
+
+    });
+
+    // ── G  Open-Meteo London SLA ─────────────────
+
+    test(`Open-Meteo London response within SLA`, async ({ page, request }, testInfo) => {
+
+        // Add runtime data 
+        //await addRuntimeData(testInfo.title, data);
+
+        let status = 'passed';
+
+        // Start the test
+        const { logs, startTime } = await startTest("TC_007_runId_7");
+
+        let errorMessage: string | undefined;
+
+        try {
+            const t0 = Date.now();
+            const res = await request.get(
+                process.env.OPEN_METRO + '/v1/forecast?latitude=51.5&longitude=-0.1&current_weather=true'
+            );
+            const elapsed = Date.now() - t0;
+            const body = await res.json();
+
+            console.log(`Open-Meteo London: ${elapsed}ms  temp=${body.current_weather?.temperature}`);
+            expect(res.status()).toBe(200);
+            expect(elapsed).toBeLessThan(3000);
+            expect(isFinite(body.current_weather.temperature)).toBe(true);
+
+            await page.goto('about:blank');
+
+        }
+        catch (error: any) {
+            status = 'failed';
+            errorMessage = error.message;
+            throw error;
+        }
+        finally {
+
+            // End the test
+            await endTest("TC_007_runId_7", logs, startTime, status, testInfo, errorMessage,);
+
+        }
+
+    });
+  // ── H  DummyJSON delay param ─────────────────   
+ test(`DummyJSON delay endpoint: ?delay=500 adds at least 400ms`, async ({ page, request }, testInfo) => {
+
+        // Add runtime data 
+        //await addRuntimeData(testInfo.title, data);
+
+        let status = 'passed';
+
+        // Start the test
+        const { logs, startTime } = await startTest("TC_008_runId_8");
+
+        let errorMessage: string | undefined;
+
+        try {
+           const t0 = Date.now();
+    const res = await request.get(process.env.DUMMY_JSON + '/products/1?delay=500');
     const elapsed = Date.now() - t0;
 
     console.log(`DummyJSON /products/1?delay=500 time: ${elapsed}ms`);
@@ -204,14 +335,21 @@ Result      : PASS</pre>`;
     expect(elapsed).toBeLessThan(2000);
 
     await page.goto('about:blank');
-    await page.evaluate(({ e }) => {
-      document.body.innerHTML = `<pre style="font:14px monospace;padding:20px">
-DummyJSON /products/1?delay=500
-Elapsed : ${e}ms
-Bounds  : > 400ms ✅   < 2000ms ✅
-Result  : PASS</pre>`;
-    }, { e: elapsed });
-    await page.screenshot({ path: 'screenshots/P-H-dummyjson-delay.png', fullPage: true });
-  });
+
+        }
+        catch (error: any) {
+            status = 'failed';
+            errorMessage = error.message;
+            throw error;
+        }
+        finally {
+
+            // End the test
+            await endTest("TC_008_runId_8", logs, startTime, status, testInfo, errorMessage,);
+
+        }
+
+    });
+
 
 });

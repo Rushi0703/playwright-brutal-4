@@ -1,17 +1,16 @@
 {
-  "name": "playwright-brutal-4",
-  "version": "1.0.0",
-  "description": "Playwright extreme: error scenarios, performance SLA, security probing",
-  "scripts": {
-    "test": "npx playwright test --reporter=list",
-    "test:smoke": "npx playwright test --grep @smoke tests/error-scenarios.spec.ts --reporter=list",
-    "test:error": "npx playwright test tests/error-scenarios.spec.ts --reporter=list",
-    "test:perf": "npx playwright test tests/performance.spec.ts --reporter=list",
-    "test:security": "npx playwright test tests/security-probe.spec.ts --reporter=list",
-    "test:full": "npx playwright test --grep-invert @smoke --reporter=list",
-    "report": "npx playwright show-report"
-  },
   "devDependencies": {
-    "@playwright/test": "^1.44.0"
+    "@axe-core/playwright": "^4.11.1",
+    "@playwright/test": "^1.60.0",
+    "@types/node": "^24.12.2",
+    "@types/pg": "^8.20.0"
+  },
+  "scripts": {},
+  "dependencies": {
+    "@faker-js/faker": "^9.9.0",
+    "@slack/web-api": "^7.9.3",
+    "dotenv": "^16.5.0",
+    "ini": "^5.0.0",
+    "pg": "^8.20.0"
   }
 }
